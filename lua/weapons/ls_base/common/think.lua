@@ -201,7 +201,7 @@ function SWEP:AmmoStateThink()
 	self:ResumeIdleLoop( true )
 end
 
--- True only when the weapon is genuinely idle and free to start a random inspect.
+-- True only when the weapon is settled and free to start an inspect; walking and running are fine, sprinting is not.
 function SWEP:CanInspect()
 	local owner = self:GetOwner()
 	if not IsValid(owner) then return false end
@@ -211,7 +211,7 @@ function SWEP:CanInspect()
     if ( self:GetReloadTime() > CurTime() or self.HolsterAnimEnd ) then return false end
 	if self:GetNextPrimaryFire() > CurTime() then return false end
 	if self:GetNextIdle() != 0 then return false end
-	if self:GetMoveState() != "idle" then return false end
+	if self:IsSprinting() then return false end
 	if owner:KeyDown(IN_ATTACK) or owner:KeyDown(IN_ATTACK2) then return false end
 
 	return true
@@ -249,12 +249,12 @@ function SWEP:DoInspect()
     return dur
 end
 
---- Cancels manual and automatic inspects on input in both realms; only the server schedules automatic inspects.
+--- Cancels manual and automatic inspects on input, aiming or a sprint in both realms, but lets them play on at a walk or a run; only the server schedules automatic inspects.
 function SWEP:InspectThink()
     if ( self.Inspecting ) then
         local owner = self:GetOwner()
         local bAction = IsValid( owner ) and ( owner:KeyDown( IN_ATTACK ) or owner:KeyDown( IN_ATTACK2 ) or owner:KeyDown( IN_USE ) )
-        local bInterrupted = bAction or self:GetIronsights() or self:GetMoveState() != "idle"
+        local bInterrupted = bAction or self:GetIronsights() or self:IsSprinting()
 
         if ( bInterrupted or CurTime() >= self.InspectEndTime ) then
             self:ScheduleInspect()
