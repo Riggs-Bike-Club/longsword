@@ -164,7 +164,9 @@ function SWEP:DrawDebugHUD()
 end
 
 function SWEP:DrawHUD()
-	self:RenderLensScope()
+	if ( self.LensScope ) then
+		self:RenderLensScope()
+	end
 
 	self.EquippedAttachments = self.EquippedAttachments or {}
 	for attID, _ in pairs(self.EquippedAttachments) do

@@ -419,7 +419,7 @@ function SWEP:Holster(w)
 		end
 	end
 
-	if CLIENT and vm then
+	if CLIENT and vm and self.LensScope then
 		self:ClearLensMaterial(vm)
 	end
 
