@@ -164,6 +164,8 @@ function SWEP:DrawDebugHUD()
 end
 
 function SWEP:DrawHUD()
+	self:RenderLensScope()
+
 	self.EquippedAttachments = self.EquippedAttachments or {}
 	for attID, _ in pairs(self.EquippedAttachments) do
 		local attData = self.Attachments[attID]

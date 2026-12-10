@@ -13,6 +13,7 @@ function SWEP:PreDrawViewModel(vm)
 	end
 
 	self:OffsetThink()
+	self:ApplyLensMaterial(vm)
 
 	-- HideViewModel lets a weapon suppress its own viewmodel (e.g. an overlay
 	-- scope that replaces the first-person view) the same way a real scope does.

@@ -419,6 +419,10 @@ function SWEP:Holster(w)
 		end
 	end
 
+	if CLIENT and vm then
+		self:ClearLensMaterial(vm)
+	end
+
 	if self.PlayerSpeedMultiplier and IsValid(owner) then
 		local oldSpeed = owner.lsOldWalkSpeed
 		if oldSpeed and oldSpeed != owner:GetWalkSpeed() then
