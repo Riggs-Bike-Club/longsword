@@ -1,5 +1,5 @@
 --[[
-    Lens scopes: a magnified picture of the world rendered onto one of the view model's own
+    Lens scopes: a magnified picture of the world shown on one of the view model's own
     materials, the way the HL2 pulse rifle's sight shows a zoomed view through its glass.
 
     SWEP.LensScope = {
@@ -12,18 +12,23 @@
     SubMaterial is the zero-based index of the lens material on the view model, Zoom divides the
     player's field of view, Reticle is an optional material drawn over the picture and ReticleSize
     is its share of the lens. The lens fades to black as the sights come down.
+
+    The picture is the middle of the frame already drawn, copied just before the view model, rather
+    than a second render of the world: a second view each frame makes glow sprites strobe, because
+    their occlusion queries flip between the two views.
 ]]
 
 local LENS_SIZE = 512
-
-if ( !ConVarExists("longsword_lensscope") ) then
-    CreateClientConVar("longsword_lensscope", "1", true, false, "If lens scopes should render a magnified view. Off shows only the reticle.", 0, 1)
-end
 
 local lensTarget = GetRenderTarget("ls_lensscope", LENS_SIZE, LENS_SIZE)
 local lensMaterial = CreateMaterial("ls_lensscope", "UnlitGeneric", {
     ["$basetexture"] = lensTarget:GetName(),
     ["$model"] = 1
+})
+
+local frameMaterial = CreateMaterial("ls_lensscope_frame", "UnlitGeneric", {
+    ["$basetexture"] = "_rt_FullFrameFB",
+    ["$ignorez"] = 1
 })
 
 local reticleMaterials = {}
@@ -42,13 +47,24 @@ local function GetReticleMaterial(path)
     return material
 end
 
---- Puts the lens render target onto the view model's lens material.
+--- Returns the share of the screen width a lens field of view covers inside the current view.
+---@realm client
+---@param lensFOV number Horizontal field of view of the lens, in degrees.
+---@return number share Fraction of the screen width, from 0 to 1.
+local function GetLensScreenShare(lensFOV)
+    local viewFOV = render.GetViewSetup().fov
+
+    return math.Clamp(math.tan(math.rad(lensFOV) * 0.5) / math.tan(math.rad(viewFOV) * 0.5), 0.01, 1)
+end
+
+--- Draws the magnified picture, the reticle and the fade into the lens render target, then puts it on the view model's lens material; the frame is only copied while the sights are at least partly raised.
 ---@realm client
 ---@param vm Entity The view model about to be drawn.
 function SWEP:ApplyLensMaterial(vm)
     local lens = self.LensScope
     if ( !lens or !IsValid(vm) ) then return end
 
+    self:RenderLensScope()
     vm:SetSubMaterial(lens.SubMaterial, "!" .. lensMaterial:GetName())
 end
 
@@ -63,7 +79,7 @@ function SWEP:ClearLensMaterial(vm)
     self.bLensDark = nil
 end
 
---- Renders the magnified view, the reticle and the fade into the lens render target; the world is only rendered while the sights are at least partly raised.
+--- Fills the lens render target from the frame drawn so far; must run before the view model is drawn so the weapon itself is not in the picture.
 ---@realm client
 function SWEP:RenderLensScope()
     local lens = self.LensScope
@@ -75,28 +91,23 @@ function SWEP:RenderLensScope()
     local frac = math.Clamp(self.IronsightsFrac or 0, 0, 1)
     if ( frac <= 0 and self.bLensDark ) then return end
 
-    local bRenderWorld = frac > 0 and GetConVar("longsword_lensscope"):GetBool()
+    if ( frac > 0 ) then
+        render.UpdateScreenEffectTexture()
+    end
 
     render.PushRenderTarget(lensTarget)
     render.Clear(0, 0, 0, 255, true, true)
 
-    if ( bRenderWorld ) then
-        render.RenderView({
-            origin = EyePos(),
-            angles = EyeAngles(),
-            fov = client:GetFOV() / (lens.Zoom or 4),
-            x = 0,
-            y = 0,
-            w = LENS_SIZE,
-            h = LENS_SIZE,
-            aspect = 1,
-            drawviewmodel = false,
-            drawhud = false,
-            dopostprocess = false
-        })
-    end
-
     cam.Start2D()
+        if ( frac > 0 ) then
+            local shareX = GetLensScreenShare(client:GetFOV() / (lens.Zoom or 4))
+            local shareY = math.min(shareX * ScrW() / ScrH(), 1)
+
+            surface.SetDrawColor(255, 255, 255, 255)
+            surface.SetMaterial(frameMaterial)
+            surface.DrawTexturedRectUV(0, 0, LENS_SIZE, LENS_SIZE, 0.5 - shareX * 0.5, 0.5 - shareY * 0.5, 0.5 + shareX * 0.5, 0.5 + shareY * 0.5)
+        end
+
         if ( lens.Reticle ) then
             local size = LENS_SIZE * (lens.ReticleSize or 1)
             local offset = (LENS_SIZE - size) * 0.5
