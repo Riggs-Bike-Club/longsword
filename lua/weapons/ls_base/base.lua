@@ -70,6 +70,9 @@ SWEP.DrawDelay = 0.25
 -- When the empty-start reload animation loads a round directly into the chamber, set this so that shell is credited as the rack plays -- unlike CanChamberShotgun it does not raise the clip size, for tubes (like the M590) whose ClipSize already counts the chambered round.
 SWEP.ShotgunEmptyChambers = false
 
+--- Reload speed multiplier: scales the reload animations' playback rate and the reload's total time alike, so 2 reloads twice as fast and 0.5 half as fast.
+SWEP.ReloadSpeed = 1
+
 --- Seconds a new movement state must hold before the loop swaps; leaving sprint skips this delay so the ready pose returns immediately.
 SWEP.MoveAnimDebounce = 0.1
 

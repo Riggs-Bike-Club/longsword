@@ -14,6 +14,12 @@ function SWEP:Inspect()
     self.NextInspectAllowed = CurTime() + duration + ( self.InspectCooldown or 0 )
 end
 
+--- Returns the reload speed multiplier; override this to scale it per owner, for example by skill.
+function SWEP:GetReloadSpeed()
+    local speed = self.ReloadSpeed or 1
+    return speed > 0 and speed or 1
+end
+
 function SWEP:Reload()
     if ( self.BottomlessClip ) then return end
 
@@ -37,7 +43,8 @@ function SWEP:Reload()
     local bEmptyReload = self:IsClipEmpty() and ( self.DoEmptyReloadAnim or self:GetAnimationDefinition("reloadEmpty") != nil )
     local anim = self:GetAnimation(bEmptyReload and "reloadEmpty" or "reload")
 
-	self:PlayAnim(anim)
+	local speed = self:GetReloadSpeed()
+	local duration = self:PlayAnim(anim, nil, nil, speed)
 	self:QueueIdle()
 
 	if self.ReloadSound then 
@@ -47,7 +54,7 @@ function SWEP:Reload()
 	end
 
 	self:SetReloading( true )
-	self:SetReloadTime( CurTime() + self:GetOwner():GetViewModel():SequenceDuration() )
+	self:SetReloadTime( CurTime() + ( duration or self:GetOwner():GetViewModel():SequenceDuration() / speed ) )
 
 	hook.Run("LongswordWeaponReload", self:GetOwner(), self)
 end

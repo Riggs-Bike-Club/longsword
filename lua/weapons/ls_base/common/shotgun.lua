@@ -26,7 +26,8 @@ end
 function SWEP:ReloadShotgun()
     self.ReloadStartedEmpty = self:IsClipEmpty()
 
-    self:PlayAnim( self:GetShotgunReloadStartAnim() )
+    local speed = self:GetReloadSpeed()
+    local duration = self:PlayAnim( self:GetShotgunReloadStartAnim(), nil, nil, speed )
 
     -- The empty-start animation loads a round straight into the chamber, so credit that shell as the rack plays. CanChamberShotgun implies this (and also raises the max by the chambered round); ShotgunEmptyChambers is the same load without changing capacity, for tubes whose clip size already counts the chamber.
     if self:IsClipEmpty() and (self.CanChamberShotgun or self.ShotgunEmptyChambers) then
@@ -38,7 +39,7 @@ function SWEP:ReloadShotgun()
     self:QueueIdle()
 
     self:SetReloading( true )
-    self:SetReloadTime( CurTime() + self:GetOwner():GetViewModel():SequenceDuration() )
+    self:SetReloadTime( CurTime() + ( duration or self:GetOwner():GetViewModel():SequenceDuration() / speed ) )
 
     if self.ReloadSound then
         self:EmitSound( self.ReloadSound )
@@ -51,10 +52,11 @@ function SWEP:InsertShell()
     self:SetClip1( self:Clip1() + 1 )
     self:GetOwner():RemoveAmmo( 1, self:GetPrimaryAmmoType() )
 
-    self:PlayAnim( self:GetShotgunReloadInsertAnim() )
+    local speed = self:GetReloadSpeed()
+    local duration = self:PlayAnim( self:GetShotgunReloadInsertAnim(), nil, nil, speed )
     self:QueueIdle()
 
-    self:SetReloadTime( CurTime() + ( self.ShellInsertDelay or self:GetOwner():GetViewModel():SequenceDuration() ) )
+    self:SetReloadTime( CurTime() + ( self.ShellInsertDelay and self.ShellInsertDelay / speed or duration or self:GetOwner():GetViewModel():SequenceDuration() / speed ) )
 
     if self.ReloadShellSound then
         self:EmitSound( self.ReloadShellSound )
@@ -81,8 +83,9 @@ end
 function SWEP:FinishShotgunReload()
     self:SetReloading( false )
 
-    self:PlayAnim( self:GetShotgunReloadEndAnim() )
-    self:SetReloadTime( CurTime() + self:GetOwner():GetViewModel():SequenceDuration() )
+    local speed = self:GetReloadSpeed()
+    local duration = self:PlayAnim( self:GetShotgunReloadEndAnim(), nil, nil, speed )
+    self:SetReloadTime( CurTime() + ( duration or self:GetOwner():GetViewModel():SequenceDuration() / speed ) )
     self:QueueIdle()
 
     if self.PumpSound then

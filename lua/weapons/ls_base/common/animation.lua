@@ -177,8 +177,9 @@ end
 ---@param act string|number|nil Sequence name or activity.
 ---@param bKeepCycle? boolean Preserve the loop phase.
 ---@param bLoop? boolean Restart a non-looping sequence when it finishes.
----@return number|nil duration Sequence duration in seconds.
-function SWEP:PlayAnim(act, bKeepCycle, bLoop)
+---@param rate? number Playback rate multiplier, 1 by default.
+---@return number|nil duration Sequence duration in seconds at the given rate.
+function SWEP:PlayAnim(act, bKeepCycle, bLoop, rate)
     if ( act == nil or act == false ) then
         return
     end
@@ -206,12 +207,15 @@ function SWEP:PlayAnim(act, bKeepCycle, bLoop)
     vmodel:ResetSequenceInfo()
     vmodel:SendViewModelMatchingSequence(seq)
 
+    rate = ( rate and rate > 0 ) and rate or 1
+    vmodel:SetPlaybackRate(rate)
+
     if ( cycle ) then
         vmodel:SetCycle(cycle)
     end
 
-    self:StartAnimationEvents(act, cycle)
-    local duration = vmodel:SequenceDuration(seq)
+    self:StartAnimationEvents(act, cycle, rate)
+    local duration = vmodel:SequenceDuration(seq) / rate
     if ( bLoop and duration > 0 ) then
         local sequenceInfo = vmodel:GetSequenceInfo(seq)
         if ( sequenceInfo and bit.band(sequenceInfo.flags, 1) == 0 ) then
@@ -281,7 +285,8 @@ end
 ---@realm shared
 ---@param animation string|number Selected sequence name or activity constant.
 ---@param cycle? number Preserved loop phase.
-function SWEP:StartAnimationEvents(animation, cycle)
+---@param rate? number Playback rate multiplier that event times are divided by.
+function SWEP:StartAnimationEvents(animation, cycle, rate)
     if ( CLIENT ) then
         if ( game.SinglePlayer() or self:GetOwner() != LocalPlayer() or !IsFirstTimePredicted() ) then return end
     elseif ( !SERVER ) then
@@ -294,7 +299,7 @@ function SWEP:StartAnimationEvents(animation, cycle)
     local serial = self.animationEventSerial
     local owner = self:GetOwner()
     for _, event in ipairs(self.AnimationEvents[animation] or {}) do
-        local delay = math.max(event.time or 0, 0)
+        local delay = math.max(event.time or 0, 0) / (rate or 1)
         if ( delay == 0 ) then
             self:RunAnimationEvent(owner, serial, event)
         else
@@ -409,5 +414,6 @@ function SWEP:QueueIdle()
         return
     end
 
-    self:SetNextIdle(CurTime() + viewModel:SequenceDuration())
+    local rate = viewModel:GetPlaybackRate()
+    self:SetNextIdle(CurTime() + viewModel:SequenceDuration() / (rate > 0 and rate or 1))
 end
